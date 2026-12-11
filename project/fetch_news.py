@@ -1,26 +1,42 @@
-from finlight_client import FinlightApi, ApiConfig
-from finlight_client.models import GetArticlesParams, GetArticleByLinkParams
 import os
 from dotenv import load_dotenv
+from finlight_client import (
+    FinlightClient,
+    FinlightApiError,
+    FinlightError
+)
 
 load_dotenv()
 
-client = FinlightApi(config=ApiConfig(api_key=os.getenv("FINLIGHT_API")))
+client = FinlightClient(
+    api_key=os.environ["FINLIGHT_API"],
+    timeout=30.0
+)
 
-# yahoofinance only, change query for context
-def get_finlight_news(query="SPY", pageSize=10):
+
+def get_finlight_news(query="SPY", limit=10):
     """
-    Fetch news articles from API client.
-    Returns a list of article objects.
+    Fetch recent financial news from Yahoo Finance.
     """
     try:
-        params = GetArticlesParams(
+        response = client.articles.search(
             query=query,
             sources=["finance.yahoo.com"],
-            pageSize=pageSize
+            languages=["en"],
+            order="desc",
+            order_by="publishedAt",
+            limit=limit
         )
-        articles = client.articles.fetch_articles(params=params)
-        return articles.articles
-    except Exception as e:
-        print(f"Error fetching data: {e}")
-        return []
+
+        return response.articles
+
+    except FinlightApiError as e:
+        print(f"HTTP status: {e.status}")
+        print(f"Error code: {e.code}")
+        print(f"Details: {e.detail}")
+        print(f"Request ID: {e.request_id}")
+        raise
+
+    except FinlightError as e:
+        print(f"Finlight error: {e}")
+        raise
